@@ -8,15 +8,28 @@ from atomic_table import render as atomic_table
 
 root = Path(__file__).resolve().parents[1]
 text = (root / 'article.tex').read_text(encoding='utf-8-sig')
-keys = re.findall(r'\\bibitem\{([^}]+)\}', text)
+source = re.sub(r'(?<!\\)%[^\n]*', '', text)
+main_text, bibliography = source.split(r'\begin{document}', 1)[1].split(r'\begin{thebibliography}', 1)
+keys = re.findall(r'\\bibitem\{([^}]+)\}', bibliography)
 assert len(keys) == len(set(keys)), 'Duplicate bibliography keys'
-citations = {key.strip() for group in re.findall(r'\\cite\{([^}]+)\}', text) for key in group.split(',')}
+first_citations = dict.fromkeys(
+    key.strip() for group in re.findall(r'\\cite\{([^}]+)\}', main_text) for key in group.split(',')
+)
+citations = set(first_citations)
 assert citations == set(keys), 'Missing or unused bibliography entries'
+assert keys == list(first_citations), 'Bibliography order differs from first citation order'
 required_reading = {'ppo', 'dapg', 'h2o', 'kiselev', 'saveliev', 'robobenchmart'}
 assert required_reading <= citations, 'Missing a source from the supplied literature list'
-labels = re.findall(r'\\label\{([^}]+)\}', text)
+labels = re.findall(r'\\label\{([^}]+)\}', source)
 assert len(labels) == len(set(labels)), 'Duplicate labels'
-assert set(re.findall(r'\\(?:eqref|ref)\{([^}]+)\}', text)) <= set(labels), 'Undefined labels'
+assert set(re.findall(r'\\(?:eqref|ref)\{([^}]+)\}', source)) <= set(labels), 'Undefined labels'
+floats = re.compile(r'\\begin\{(figure\*?|table\*?)\}(.*?)\\end\{\1\}', re.DOTALL)
+prose = floats.sub('', main_text)
+prose_refs = set(re.findall(r'\\ref\{([^}]+)\}', prose))
+for kind, contents in floats.findall(main_text):
+    float_labels = re.findall(r'\\label\{([^}]+)\}', contents)
+    assert float_labels, f'Missing label in {kind}'
+    assert prose_refs.intersection(float_labels), f'No reference in main text to {kind} {float_labels}'
 for include in re.findall(r'\\input\{([^}]+)\}', text):
     assert (root / include).is_file(), include
 tables = render_outputs()
