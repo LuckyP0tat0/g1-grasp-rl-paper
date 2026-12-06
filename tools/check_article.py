@@ -4,6 +4,7 @@ import csv
 import re
 from summarize_results import render_outputs
 from summarize_transfer import cohort_table, diagnostic_table, torso_plot
+from corrected_transfer import load_pairs, render as corrected_transfer_table
 from atomic_table import render as atomic_table
 
 root = Path(__file__).resolve().parents[1]
@@ -35,6 +36,7 @@ for include in re.findall(r'\\input\{([^}]+)\}', text):
 tables = render_outputs()
 tables.update({
     root / "results/transfer_rows.tex": cohort_table(),
+    root / "results/corrected_transfer_rows.tex": corrected_transfer_table(load_pairs()),
     root / "results/dynamics_rows.tex": diagnostic_table(),
     root / "figures/torso_drift.tex": torso_plot(),
     root / "results/atomic_rows.tex": atomic_table(),
