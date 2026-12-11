@@ -85,3 +85,27 @@ jobs:
         with:
           path: example/build/example.pdf
           archive: false
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/paper-v')
+    needs: latex
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the article PDF
+        uses: actions/download-artifact@v8
+        with:
+          name: article.pdf
+          path: build
+
+      - name: Publish the article PDF to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          test -s build/article.pdf
+          gh release create "$RELEASE_TAG" build/article.pdf \
+            --verify-tag --title "Статья $RELEASE_TAG" \
+            --notes "PDF статьи собран в GitHub Actions для этого тега."
