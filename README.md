@@ -15,7 +15,7 @@
 
 ## PDF и воспроизведение таблиц
 
-PDF для сдачи публикуется в разделе [Releases](https://github.com/LuckyP0tat0/g1-grasp-rl-paper/releases). После отправки тега вида `paper-v1.0.0` GitHub Actions собирает статью и прикрепляет `article.pdf` к релизу этого тега. Для каждой редакции используйте новый тег.
+PDF для сдачи публикуется в разделе [Releases](https://github.com/LuckyP0tat0/g1-grasp-rl-paper/releases). Сборка для тега вида `paper-v1.1.0` прикрепляет `article.pdf` к релизу этого тега. Если сборка по отправке тега ещё не стартовала, тот же процесс можно запустить вручную на этом теге. Для каждой редакции используйте новый тег.
 
 Промежуточные версии доступны в разделе **Artifacts** успешной сборки **Build** для нужного коммита. Артефакт **example.pdf** относится к учебному примеру преподавателя.
 
@@ -30,3 +30,5 @@ python tools/check_article.py
 Остальные производные файлы обновляют команды `python tools/summarize_results.py`, `python tools/summarize_transfer.py` и `python tools/atomic_table.py`. Для нового физического эксперимента нужны исходные сцены, весовые файлы и рабочее окружение симулятора.
 
 Для сборки создайте каталог `build` и выполните `tectonic -o build article.tex`. PDF появится в `build/article.pdf`. GitHub Actions использует Windows и Tectonic 0.17.0 со шрифтами Times New Roman и Courier New. Для Overleaf загрузите `article.tex`, `misisarticle.cls`, `figures/` и `results/`, затем выберите XeLaTeX.
+
+Чтобы обновить векторные иллюстрации после правки TikZ, выполните `python tools/render_figures.py` из корня репозитория. График расхождения корпуса использует данные из `results/torso_drift.csv`. Его исходник TikZ обновляется командой `python tools/summarize_transfer.py`.

@@ -3,17 +3,41 @@ from pathlib import Path
 import argparse
 import csv
 import io
+from statistics import mean
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = [
     ('Общая политика, строгий подъём', ['whole_3521']),
-    ('Отдельный Approach', ['separate_approach_249']),
-    ('Отдельный Grasp, checkpoint 175', ['separate_grasp_175']),
-    ('Отдельный Lift, checkpoint 999', ['separate_lift_999']),
-    ('Единая, прежний Approach', ['curriculum_v1_approach_10043', 'curriculum_v1_approach_20043']),
-    ('Единая, новый Approach', ['curriculum_v2_approach_10043', 'curriculum_v2_approach_20043']),
-    ('Единая, новый Grasp', ['curriculum_v2_grasp_10043', 'curriculum_v2_grasp_20043']),
+    ('Отдельное подведение', ['separate_approach_249']),
+    ('Отдельный хват, точка 175', ['separate_grasp_175']),
+    ('Отдельный подъём, точка 999', ['separate_lift_999']),
+    ('Единая, подведение до правки', ['curriculum_v1_approach_10043', 'curriculum_v1_approach_20043']),
+    ('Единая, подведение после правки', ['curriculum_v2_approach_10043', 'curriculum_v2_approach_20043']),
+    ('Единая, обучение хвату', ['curriculum_v2_grasp_10043', 'curriculum_v2_grasp_20043']),
 ]
+
+
+def grasp_progress_table():
+    with (ROOT / 'results/curriculum_grasp.csv').open(encoding='utf-8', newline='') as stream:
+        rows = [r for r in csv.DictReader(stream) if r['protocol'] == 'curriculum_ppo']
+    lines = [
+        r'\begin{tabular}{@{}rrrr@{}}',
+        r'\toprule',
+        r'Точка & Переходы, млн & Пальцы & Хват \\',
+        r'\midrule',
+    ]
+    for checkpoint in ('899', '1649', '2249'):
+        selected = [r for r in rows if r['checkpoint'] == checkpoint]
+        if sorted(r['eval_seed'] for r in selected) != ['10043', '20043']:
+            raise ValueError(f'Expected both evaluation seeds for {checkpoint}')
+        budgets = {int(r['lineage_transitions']) for r in selected}
+        if len(budgets) != 1 or any(int(r['episodes']) != 100 for r in selected):
+            raise ValueError(f'Different training budgets or episode counts for {checkpoint}')
+        budget = budgets.pop() / 1e6
+        fingers = mean(float(r['mean_episode_max_fingers']) for r in selected)
+        successes = sum(int(r['strict_grasp']) for r in selected)
+        lines.append(f'{checkpoint} & {budget:.2f} & {fingers:.2f} & {successes}/200'.replace('.', ',') + r' \\')
+    return '\n'.join([*lines, r'\bottomrule', r'\end{tabular}']) + '\n'
 
 
 def render_outputs():
@@ -48,6 +72,7 @@ def render_outputs():
     lines.extend([r'\bottomrule', r'\end{tabular}'])
     return {
         ROOT / 'results/table_rows.tex': '\n'.join(lines) + '\n',
+        ROOT / 'results/grasp_progress_rows.tex': grasp_progress_table(),
         ROOT / 'results/summary.csv': summary.getvalue(),
     }
 
@@ -62,7 +87,7 @@ def main():
                 raise SystemExit(f'Stale generated file: {path.name}; run tools/summarize_results.py')
         else:
             path.write_text(content, encoding='utf-8', newline='\n')
-    print('PASS: ten evaluations, seven table rows; seeds retained separately')
+    print('PASS: evaluation counts and follow-up grasp progress')
 
 
 if __name__ == '__main__':

@@ -3,7 +3,7 @@ from pathlib import Path
 import csv
 import re
 from summarize_results import render_outputs
-from summarize_transfer import cohort_table, diagnostic_table, torso_plot
+from summarize_transfer import cohort_table, diagnostic_table, initial_contacts_table, torso_plot
 from corrected_transfer import load_pairs, render as corrected_transfer_table
 from atomic_table import render as atomic_table
 
@@ -26,11 +26,22 @@ assert len(labels) == len(set(labels)), 'Duplicate labels'
 assert set(re.findall(r'\\(?:eqref|ref)\{([^}]+)\}', source)) <= set(labels), 'Undefined labels'
 floats = re.compile(r'\\begin\{(figure\*?|table\*?)\}(.*?)\\end\{\1\}', re.DOTALL)
 prose = floats.sub('', main_text)
-prose_refs = set(re.findall(r'\\ref\{([^}]+)\}', prose))
-for kind, contents in floats.findall(main_text):
+for match in floats.finditer(main_text):
+    kind, contents = match.groups()
     float_labels = re.findall(r'\\label\{([^}]+)\}', contents)
     assert float_labels, f'Missing label in {kind}'
-    assert prose_refs.intersection(float_labels), f'No reference in main text to {kind} {float_labels}'
+    earlier_refs = set(re.findall(r'\\ref\{([^}]+)\}', floats.sub('', main_text[:match.start()])))
+    assert earlier_refs.intersection(float_labels), f'No preceding reference to {kind} {float_labels}'
+    if kind.startswith('figure'):
+        graphic, = re.findall(r'\\includegraphics(?:\[[^]]*\])?\{([^}]+)\}', contents)
+        assert contents.index(graphic) < contents.index(r'\caption{'), f'Caption above {graphic}'
+        assert (root / graphic).read_bytes().startswith(b'%PDF-'), f'Missing vector graphic: {graphic}'
+assert not re.search(r'\\(?:href|url)\b|https?://', prose), 'URL outside bibliography'
+assert re.findall(r'\\section\{([^}]+)\}', prose) == [
+    'Введение', 'Анализ работ', 'Постановка задачи', 'Решение', 'Заключение'
+], 'Sections differ from the review rubric'
+assert re.search(r'\\abstract\{В работе\b', source), 'Abstract must start with the required phrase'
+assert not re.search(r'(?i)\b(?:препринт\w*|мы|нам|нас|нами|наш(?:а|е|и|им|ими|их|ем|ей|его|ему|у|ою)?)\b', source)
 for include in re.findall(r'\\input\{([^}]+)\}', text):
     assert (root / include).is_file(), include
 tables = render_outputs()
@@ -38,6 +49,7 @@ tables.update({
     root / "results/transfer_rows.tex": cohort_table(),
     root / "results/corrected_transfer_rows.tex": corrected_transfer_table(load_pairs()),
     root / "results/dynamics_rows.tex": diagnostic_table(),
+    root / "results/initial_contact_rows.tex": initial_contacts_table(),
     root / "figures/torso_drift.tex": torso_plot(),
     root / "results/atomic_rows.tex": atomic_table(),
 })

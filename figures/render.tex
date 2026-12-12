@@ -1,0 +1,17 @@
+% From the repository root, define \figurefile to one of the source paths.
+\documentclass{misisarticle}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\newsavebox{\renderedfigure}
+
+\begin{document}
+\sbox{\renderedfigure}{\ignorespaces\input{\figurefile}\unskip}
+\hoffset=-1in
+\voffset=-1in
+\shipout\vbox{%
+  \special{papersize=\the\dimexpr\wd\renderedfigure+4pt\relax,\the\dimexpr\ht\renderedfigure+\dp\renderedfigure+4pt\relax}%
+  \kern2pt
+  \hbox{\kern2pt\box\renderedfigure\kern2pt}%
+  \kern2pt
+}
+\end{document}

@@ -16,13 +16,21 @@ COHORTS = {
 
 # Labels used in print. The CSV also contains the other factorial variants.
 DIAGNOSTICS = {
-    "A000": "Исходный перенос",
-    "A100": "Только шаг 5 мс",
-    "A010": "Только приводы",
-    "A001": r"Только трение пола $0{,}50$",
+    "native_repeat": "Исходная сцена",
+    "A000": "Первый перенос",
+    "A100": "Шаг 5 мс",
+    "A010": "Приводы",
+    "A001": "Трение пола 0,50",
     "A111": "Все три изменения",
-    "A111+two": r"Три изменения и второй пол",
-    "A111-inertia": r"Три изменения и инерция G1",
+    "A111+two": "И второй пол",
+    "A111-inertia": "И инерция G1",
+}
+CONTACT_EVENTS = {
+    "any_distal_contact": "Контакт хотя бы одного пальца",
+    "five_fingers_over_1n": "По $>1$ Н на каждом из пяти пальцев",
+    "lift_without_support": "Подъём на заданную высоту без опоры",
+    "all_grasp_conditions_one_tick": "Все условия хвата хотя бы один такт",
+    "all_grasp_conditions_thirty_ticks": "Все условия хвата 30 тактов подряд",
 }
 
 
@@ -77,12 +85,30 @@ def diagnostic_table():
         errors = [float(row[f"torso_error_{ms}ms_mm"]) for ms in (100, 400)]
         if any(not isfinite(e) or e < 0 for e in errors) or not float(row["first_distal_contact_s"]) > 0.4:
             raise ValueError(f"{label}: missing pre-contact observation")
+    reactions = read("foot_reaction.csv")
+    forces = {r["variant"]: float(r["mean_force_n"]) for r in reactions}
+    if len(reactions) != 4 or set(forces) != {"native_repeat", "A111", "A111+two", "A111-inertia"}:
+        raise ValueError("Missing or repeated foot reaction measurements")
+    if any(not isfinite(value) or value <= 0 for value in forces.values()):
+        raise ValueError("Invalid measured foot reaction")
     body = []
     for code, label in DIAGNOSTICS.items():
-        error = float(cases[code]["torso_error_400ms_mm"])
-        outcome = "да" if cases[code]["hold"] == "1" else "нет"
-        body.append([label, f"{error:.2f}".replace(".", ","), outcome])
-    return table("lrr", ["Вариант", r"$d$ на 0,4 с, мм", "Удерж."], body)
+        force = f"{forces[code]:.2f}".replace(".", ",") if code in forces else "—"
+        error = "—" if code == "native_repeat" else f"{float(cases[code]['torso_error_400ms_mm']):.2f}".replace(".", ",")
+        outcome = "да" if code == "native_repeat" or cases[code]["hold"] == "1" else "нет"
+        body.append([label, error, force, outcome])
+    return table("lrrr", ["Вариант", r"$d$, мм", r"$F_z$, Н", "Удерж."], body)
+
+
+def initial_contacts_table():
+    rows = read("initial_contacts.csv")
+    counts = {row["event"]: int(row["episodes"]) for row in rows}
+    if len(rows) != len(CONTACT_EVENTS) or tuple(counts) != tuple(CONTACT_EVENTS):
+        raise ValueError("Unexpected initial contact events")
+    if not all(0 <= value <= 150 for value in counts.values()):
+        raise ValueError("Impossible initial contact counts")
+    data = [[label, str(counts[key])] for key, label in CONTACT_EVENTS.items()]
+    return table("lr", ["Признак", "Из 150"], data)
 
 
 def torso_plot():
@@ -136,6 +162,7 @@ def main():
     outputs = {
         RESULTS / "transfer_rows.tex": cohort_table(),
         RESULTS / "dynamics_rows.tex": diagnostic_table(),
+        RESULTS / "initial_contact_rows.tex": initial_contacts_table(),
         RESULTS.parent / "figures/torso_drift.tex": torso_plot(),
     }
     for target, content in outputs.items():

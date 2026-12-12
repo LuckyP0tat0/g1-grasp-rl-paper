@@ -12,6 +12,9 @@
 *.fdb_latexmk
 *.xdv
 *.pdf
+!figures/task.pdf
+!figures/strategies.pdf
+!figures/torso_drift.pdf
 
 /build/
 example/build/*
