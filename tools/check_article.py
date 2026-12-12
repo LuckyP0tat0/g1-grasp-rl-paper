@@ -21,6 +21,16 @@ assert citations == set(keys), 'Missing or unused bibliography entries'
 assert keys == list(first_citations), 'Bibliography order differs from first citation order'
 required_reading = {'ppo', 'dapg', 'h2o', 'kiselev', 'saveliev', 'robobenchmart'}
 assert required_reading <= citations, 'Missing a source from the supplied literature list'
+entries = dict(re.findall(r'\\bibitem\{([^}]+)\}([^\n]*)', bibliography))
+department = [entry for entry in entries.values() if 'семинара кафедры «Инженерной кибернетики»' in entry]
+assert 2 <= len(department) <= 3, 'Expected two or three distinct departmental papers'
+for entry in department:
+    for field in (' / ', ' // ', 'Москва, 26--27 декабря 2024 года', 'Выпуск 3.',
+                  'Национальный исследовательский технологический университет «МИСИС»',
+                  r'С.~', r'URL: \url{https://misis.ru/', 'дата обращения:'):
+        assert field in entry, f'Incomplete departmental citation: {field}'
+assert 'EDN BJVFDG' in entries['karimov'], 'Missing confirmed EDN for Karimov and Nasibov'
+assert r'\url{https://github.com/LuckyP0tat0/g1-grasp-rl-paper/tree/main/results}' in entries['dataset']
 labels = re.findall(r'\\label\{([^}]+)\}', source)
 assert len(labels) == len(set(labels)), 'Duplicate labels'
 assert set(re.findall(r'\\(?:eqref|ref)\{([^}]+)\}', source)) <= set(labels), 'Undefined labels'
@@ -36,11 +46,18 @@ for match in floats.finditer(main_text):
         graphic, = re.findall(r'\\includegraphics(?:\[[^]]*\])?\{([^}]+)\}', contents)
         assert contents.index(graphic) < contents.index(r'\caption{'), f'Caption above {graphic}'
         assert (root / graphic).read_bytes().startswith(b'%PDF-'), f'Missing vector graphic: {graphic}'
+    else:
+        table_source = re.sub(r'\\input\{([^}]+)\}', lambda m: (root / m[1]).read_text(encoding='utf-8'), contents)
+        assert table_source.index(r'\caption{') < table_source.index(r'\begin{tabular}'), (
+            f'Missing table or caption above it: {float_labels}'
+        )
 assert not re.search(r'\\(?:href|url)\b|https?://', prose), 'URL outside bibliography'
 assert re.findall(r'\\section\{([^}]+)\}', prose) == [
     'Введение', 'Анализ работ', 'Постановка задачи', 'Решение', 'Заключение'
 ], 'Sections differ from the review rubric'
 assert re.search(r'\\abstract\{В работе\b', source), 'Abstract must start with the required phrase'
+keywords, = re.findall(r'\\keywords\{([^}]+)\}', source)
+assert 3 <= len(keywords.split(',')) <= 5, 'Expected three to five keywords'
 assert not re.search(r'(?i)\b(?:препринт\w*|мы|нам|нас|нами|наш(?:а|е|и|им|ими|их|ем|ей|его|ему|у|ою)?)\b', source)
 for include in re.findall(r'\\input\{([^}]+)\}', text):
     assert (root / include).is_file(), include
