@@ -29,7 +29,8 @@ for entry in department:
                   'Национальный исследовательский технологический университет «МИСИС»',
                   r'С.~', r'URL: \url{https://misis.ru/', 'дата обращения:'):
         assert field in entry, f'Incomplete departmental citation: {field}'
-assert 'EDN BJVFDG' in entries['karimov'], 'Missing confirmed EDN for Karimov and Nasibov'
+for key, edn in {'kiselev': 'INCBRE', 'saveliev': 'SSDSYG', 'karimov': 'BJFVDG'}.items():
+    assert f'EDN {edn}.' in entries[key], f'Missing or incorrect EDN for {key}'
 assert r'\url{https://github.com/LuckyP0tat0/g1-grasp-rl-paper/tree/main/results}' in entries['dataset']
 labels = re.findall(r'\\label\{([^}]+)\}', source)
 assert len(labels) == len(set(labels)), 'Duplicate labels'

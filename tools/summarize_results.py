@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 GROUPS = [
     ('Общая политика, строгий подъём', ['whole_3521']),
     ('Отдельное подведение', ['separate_approach_249']),
-    ('Отдельный хват, точка 175', ['separate_grasp_175']),
-    ('Отдельный подъём, точка 999', ['separate_lift_999']),
+    ('Отдельный хват', ['separate_grasp_175']),
+    ('Отдельный подъём', ['separate_lift_999']),
     ('Единая, подведение до правки', ['curriculum_v1_approach_10043', 'curriculum_v1_approach_20043']),
     ('Единая, подведение после правки', ['curriculum_v2_approach_10043', 'curriculum_v2_approach_20043']),
     ('Единая, обучение хвату', ['curriculum_v2_grasp_10043', 'curriculum_v2_grasp_20043']),
@@ -23,7 +23,7 @@ def grasp_progress_table():
     lines = [
         r'\begin{tabular}{@{}rrrr@{}}',
         r'\toprule',
-        r'Точка & Переходы, млн & Пальцы & Хват \\',
+        r'Итерации & Переходы, млн & Пальцы & Хват \\',
         r'\midrule',
     ]
     for checkpoint in ('899', '1649', '2249'):
@@ -33,10 +33,11 @@ def grasp_progress_table():
         budgets = {int(r['lineage_transitions']) for r in selected}
         if len(budgets) != 1 or any(int(r['episodes']) != 100 for r in selected):
             raise ValueError(f'Different training budgets or episode counts for {checkpoint}')
+        updates, = {int(r['lineage_updates']) for r in selected}
         budget = budgets.pop() / 1e6
         fingers = mean(float(r['mean_episode_max_fingers']) for r in selected)
         successes = sum(int(r['strict_grasp']) for r in selected)
-        lines.append(f'{checkpoint} & {budget:.2f} & {fingers:.2f} & {successes}/200'.replace('.', ',') + r' \\')
+        lines.append(f'{updates} & {budget:.2f} & {fingers:.2f} & {successes}/200'.replace('.', ',') + r' \\')
     return '\n'.join([*lines, r'\bottomrule', r'\end{tabular}']) + '\n'
 
 
